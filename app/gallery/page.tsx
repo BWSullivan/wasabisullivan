@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Navbar from "../components/navbar";
-import { albums } from "../photography";
+import { getAlbums } from "../api/albums";
 import styles from "./gallery.module.css";
 
 export const metadata: Metadata = { title: "Photography — Brandon Sullivan" };
 
-export default function Gallery() {
+export const dynamic = "force-dynamic";
+
+export default async function Gallery() {
+  const { catalog } = await getAlbums();
   return (
     <>
       <Navbar current="/gallery" />
@@ -16,7 +19,7 @@ export default function Gallery() {
           <p>Browse the albums, zoom in to see the details, or download an original for personal use.</p>
         </header>
         <ul className={styles.albums} aria-label="Photo albums">
-          {Object.entries(albums).map(([slug, album]) => (
+          {[...catalog].map(([slug, album]) => (
             <li key={slug}>
               <Link href={`/gallery/${slug}`}>
                 <div className={styles.albumCaption}>
@@ -24,7 +27,7 @@ export default function Gallery() {
                     <h2>{album.title}</h2>
                     <span>{album.year}</span>
                   </div>
-                  <p>{album.description}</p>
+                  {album.description && <p>{album.description}</p>}
                 </div>
               </Link>
             </li>

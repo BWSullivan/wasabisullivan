@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { albums, getAlbum } from "../../photography";
+import { getAlbum, getAlbums } from "../albums";
 import { getPhotoSettings } from "../gallery";
 
 export async function GET(request: Request) {
@@ -11,8 +11,8 @@ export async function GET(request: Request) {
   }
   const slug = params.get("album");
   const album = slug === null
-    ? Object.values(albums).find(({ folder }) => publicId.startsWith(`${folder}/`))
-    : getAlbum(slug);
+    ? [...(await getAlbums()).catalog.values()].find(({ folder }) => publicId.startsWith(`${folder}/`))
+    : await getAlbum(slug);
   if (!album) return NextResponse.json({ error: "Photo not found." }, { status: 404 });
 
   try {

@@ -1,10 +1,12 @@
 import { v2 as cloudinary } from "cloudinary";
 import { unstable_cache } from "next/cache";
 import { NextResponse } from "next/server";
-import { cloudinaryTransform, type Album, type Photo } from "../photography";
+import { cache } from "react";
+import { albums, cloudinaryTransform, type Album, type Photo } from "../photography";
 import { cameraSettings } from "./camera-settings";
 
 type CloudinaryResource = {
+  asset_id?: string;
   public_id: string;
   resource_type: string;
   type: string;
@@ -38,7 +40,7 @@ async function listResources(fetchPage: (cursor?: string) => Promise<ResourcePag
   return resources;
 }
 
-async function listAlbumResources(cloudName: string, folder: string) {
+async function listAlbumResources(cloudName: string, folder: string, legacy: boolean) {
   const options = {
     cloud_name: cloudName,
     fields: "resource_type,type,secure_url,width,height,bytes,access_control,context",
@@ -49,24 +51,25 @@ async function listAlbumResources(cloudName: string, folder: string) {
     const resources = await listResources((next_cursor) =>
       cloudinary.api.resources_by_asset_folder(folder, { ...options, next_cursor }),
     );
-    if (resources.length) return resources;
+    if (resources.length || !legacy) return resources;
   } catch (error) {
     // Cloudinary returns 404 for this endpoint in Fixed Folder mode.
     if ((error as { error?: { http_code?: number } })?.error?.http_code !== 404) throw error;
   }
 
-  return listResources((next_cursor) => cloudinary.api.resources({
+  const prefixed = await listResources((next_cursor) => cloudinary.api.resources({
     ...options,
     resource_type: "image",
     type: "upload",
     prefix: `${folder}/`,
     next_cursor,
   }));
+  return legacy ? prefixed : prefixed.filter(({ public_id }) => public_id.split("/").length === 2);
 }
 
 const listPhotos = unstable_cache(
-  async (cloudName: string, folder: string) => {
-    const resources = await listAlbumResources(cloudName, folder);
+  async (cloudName: string, folder: string, legacy: boolean) => {
+    const resources = await listAlbumResources(cloudName, folder, legacy);
     const photos: Photo[] = [];
     for (const resource of resources) {
       if (resource.resource_type !== "image" || resource.type !== "upload" || resource.access_control?.length) continue;
@@ -75,6 +78,7 @@ const listPhotos = unstable_cache(
       const lens = resource.context?.custom?.lens?.trim();
 
       photos.push({
+        assetId: resource.asset_id,
         src: resource.public_id,
         alt: resource.context?.custom?.alt?.trim() || resource.public_id.split("/").pop() || resource.public_id,
         thumbnail: cloudinaryTransform(resource.secure_url, "c_fill,w_400,h_300,f_auto,q_auto"),
@@ -89,7 +93,7 @@ const listPhotos = unstable_cache(
     }
     return photos;
   },
-  ["cloudinary-gallery-v3"],
+  ["cloudinary-gallery-v4"],
   { revalidate: 60 },
 );
 
@@ -113,25 +117,33 @@ const getCachedCameraSettings = unstable_cache(
   { revalidate: 86400 },
 );
 
-export async function getGalleryPhotos(album: Album) {
+export function cloudName() {
   const { cloud_name, api_key, api_secret } = cloudinary.config();
   if (!cloud_name || !api_key || !api_secret) {
     throw new Error("Cloudinary is not configured");
   }
-  return listPhotos(cloud_name, album.folder);
+  return cloud_name;
 }
 
-export async function getPhotoSettings(album: Album, publicId: string, original: string) {
-  const photos = await getGalleryPhotos(album);
-  const photo = photos.find((entry) => entry.src === publicId && entry.original === original);
-  if (!photo) return null;
+const configuredFolders = new Set(Object.values(albums).map(({ folder }) => folder));
 
-  const settings = await getCachedCameraSettings(publicId, photo.original);
+export const getGalleryPhotos = cache(async (album: Album) =>
+  listPhotos(cloudName(), album.folder, configuredFolders.has(album.folder)),
+);
+
+export async function settingsForPhoto(photo: Photo) {
+  const settings = await getCachedCameraSettings(photo.src, photo.original);
   return {
     ...settings,
     camera: photo.cameraOverrides?.camera ?? settings.camera,
     lens: photo.cameraOverrides?.lens ?? settings.lens,
   };
+}
+
+export async function getPhotoSettings(album: Album, publicId: string, original: string) {
+  const photos = await getGalleryPhotos(album);
+  const photo = photos.find((entry) => entry.src === publicId && entry.original === original);
+  return photo ? settingsForPhoto(photo) : null;
 }
 
 export async function galleryResponse(album: Album) {

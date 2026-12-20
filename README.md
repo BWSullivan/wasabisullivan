@@ -20,14 +20,15 @@ Open [http://localhost:3000](http://localhost:3000) with your browser to see the
 
 ## Publishing photos
 
-1. In the Cloudinary Media Library, batch-upload full-resolution images directly into the album folder, such as `Japan2023`, `Eclipse2024`, or `SpaceX2026`. Use a preset that keeps the original dimensions and gives the images public delivery.
-2. Optionally set the `alt` contextual field on each photo to describe it for screen readers.
+1. Create a **top-level Cloudinary folder ending in a four-digit year**, such as `BigIsland2027` or `Big Island 2027`. This naming convention publishes the folder as an album. Keep drafts in folders without a year suffix.
+2. Upload public, full-resolution photos directly into the folder. The first visit each minute checks for new albums. Changes to photos in existing albums can take an additional page refresh.
+3. Optionally set the `alt` contextual field on each photo to describe it for screen readers.
 
-To publish a new album, add one entry with its URL slug, title, year, description, and Cloudinary `folder` in [`app/photography.ts`](app/photography.ts), then deploy. The album appears under Photography and its photos can join the homepage rotation. In Dynamic Folders mode the site uses the Media Library folder. It also supports public ID prefixes such as `SpaceX2026/` for Fixed Folders and existing uploads. [Cloudinary folder modes](https://cloudinary.com/documentation/folder_modes)
+The example above appears as **Big Island 2027** at `/gallery/big-island-2027` and joins the homepage rotation automatically. The site skips empty folders and restricted images. Existing albums keep their custom titles, descriptions and links through [`app/photography.ts`](app/photography.ts). The site supports both [Cloudinary folder modes](https://cloudinary.com/documentation/folder_modes).
 
-The photo viewer’s **Details** button displays available camera settings from the uploaded image. Set the optional `camera` or `lens` contextual field in Cloudinary to supply a name that isn’t recorded in the file, such as `Kyoei 35mm`.
+**Gear** and **Details** use the uploaded file’s camera settings. Set the optional `camera` or `lens` contextual field in Cloudinary to supply or correct a name, such as `Kyoei 35mm`. Selecting equipment loads matches across albums in batches. The first lookup may make one Admin API request per uncached photo. Settings are cached for 24 hours per version of the original.
 
-The galleries refresh their photo lists on a one-minute cache interval. A new upload to an existing album appears without a code change or redeploy. Visitors see responsive previews, can zoom to the original pixel dimensions, and can download the full-resolution file.
+**Share this view** links to the original album and records the visible part of the photo. Open the link to see that framing or press **Fit** to see the whole picture. The viewer also supports full-resolution downloads and 1:1 zoom.
 
 To load galleries locally, set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` in your ignored `.env.local` file. A `CLOUDINARY_URL` connection string also works. Keep these values server-side.
 

@@ -2,28 +2,29 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Navbar from "../../components/navbar";
-import { albums, getAlbum } from "../../photography";
+import { getAlbum } from "../../api/albums";
 import PhotoGrid from "../photo-grid";
 import styles from "../gallery.module.css";
 
-type AlbumPageProps = { params: Promise<{ album: string }> };
+type AlbumPageProps = {
+  params: Promise<{ album: string }>;
+  searchParams: Promise<{ photo?: string | string[]; view?: string | string[] }>;
+};
 
-export const dynamicParams = false;
-
-export function generateStaticParams() {
-  return Object.keys(albums).map((album) => ({ album }));
-}
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: AlbumPageProps): Promise<Metadata> {
-  const album = getAlbum((await params).album);
+  const album = await getAlbum((await params).album);
   if (!album) notFound();
   return { title: `${album.title} ${album.year} — Brandon Sullivan` };
 }
 
-export default async function AlbumPage({ params }: AlbumPageProps) {
+export default async function AlbumPage({ params, searchParams }: AlbumPageProps) {
   const { album: slug } = await params;
-  const album = getAlbum(slug);
+  const album = await getAlbum(slug);
   if (!album) notFound();
+  const { photo, view } = await searchParams;
+  const photoId = typeof photo === "string" ? photo : undefined;
 
   return (
     <>
@@ -32,9 +33,14 @@ export default async function AlbumPage({ params }: AlbumPageProps) {
         <header className={`${styles.heading} enter`}>
           <Link className={styles.back} href="/gallery">All photography</Link>
           <h1>{album.title} <span>{album.year}</span></h1>
-          <p>{album.description}</p>
+          {album.description && <p>{album.description}</p>}
         </header>
-        <PhotoGrid album={slug} />
+        <PhotoGrid
+          key={JSON.stringify([slug, photoId, view])}
+          album={slug}
+          sharedPhoto={photoId}
+          sharedView={typeof view === "string" ? view : undefined}
+        />
       </main>
     </>
   );

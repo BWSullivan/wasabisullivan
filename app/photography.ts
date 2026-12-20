@@ -1,3 +1,10 @@
+export type Album = {
+  title: string;
+  year: number;
+  folder: string;
+  description?: string;
+};
+
 export const albums = {
   japan: {
     title: "Japan",
@@ -17,16 +24,16 @@ export const albums = {
     description: "SpaceX Starship launch, photographed with my Sony 200–600mm G.",
     folder: "SpaceX2026",
   },
-} as const;
-
-export type Album = (typeof albums)[keyof typeof albums];
-export type AlbumSlug = keyof typeof albums;
-
-export function getAlbum(slug: string): Album | undefined {
-  return Object.hasOwn(albums, slug) ? albums[slug as AlbumSlug] : undefined;
-}
+  hawaii: {
+    title: "Hawaii",
+    year: 2026,
+    description: "What caught my eye on my trip to Hawaii.",
+    folder: "Hawaii2026",
+  },
+} satisfies Record<string, Album>;
 
 export type Photo = {
+  assetId?: string;
   src: string;
   alt: string;
   thumbnail: string;
@@ -45,9 +52,10 @@ export type CameraSettings = {
   iso?: string;
 };
 
-export type FeaturedPhoto = Pick<Photo, "src" | "alt" | "original" | "width" | "height"> & {
-  album: AlbumSlug;
-};
+export type AlbumPhoto = Photo & { album: string };
+
+export type FeaturedPhoto = Pick<AlbumPhoto, "album" | "src" | "alt" | "original" | "width" | "height">
+  & Pick<Album, "title" | "year">;
 
 export function cloudinaryTransform(original: string, transformation: string) {
   return original.replace("/image/upload/", `/image/upload/${transformation}/`);

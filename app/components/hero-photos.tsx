@@ -8,7 +8,7 @@ import japanCityscape from "../../public/photography/japan-cityscape.webp";
 import japanWoodland from "../../public/photography/japan-woodland.webp";
 import styles from "../home.module.css";
 import { coverPalette, photoPalette, type Palette } from "../photo-palette";
-import { albums, cloudinaryTransform, type FeaturedPhoto } from "../photography";
+import { cloudinaryTransform, type FeaturedPhoto } from "../photography";
 
 type Slide = {
   id: string;
@@ -62,7 +62,7 @@ const localSlides: Slide[] = [
 const coverFrame: Frame = { slide: cover, palette: coverPalette };
 
 function toSlide(photo: FeaturedPhoto): Slide {
-  const { title, year } = albums[photo.album];
+  const { title, year } = photo;
   return {
     id: `${photo.album}/${photo.src}`,
     alt: photo.alt,

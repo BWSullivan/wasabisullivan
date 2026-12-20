@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
-import { photoPreview, type Photo } from "../photography";
+import { photoPreview, type AlbumPhoto, type Photo } from "../photography";
 import styles from "./gallery.module.css";
 
 const PhotoViewer = dynamic(() => import("./photo-viewer"), { ssr: false });
@@ -12,11 +12,13 @@ type GalleryState =
   | { status: "loading" | "error" }
   | { status: "ready"; photos: Photo[] };
 
-export default function PhotoGrid({ album }: { album: string }) {
+export default function PhotoGrid({ album, sharedPhoto, sharedView }: {
+  album: string;
+  sharedPhoto?: string;
+  sharedView?: string;
+}) {
   const [gallery, setGallery] = useState<GalleryState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
-  const [visible, setVisible] = useState(pageSize);
-  const [selected, setSelected] = useState<number | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -56,18 +58,53 @@ export default function PhotoGrid({ album }: { album: string }) {
     );
   }
 
-  const { photos } = gallery;
-  if (!photos.length) return <p className={styles.status}>No photos in this collection yet.</p>;
+  if (!gallery.photos.length) return <p className={styles.status}>No photos in this collection yet.</p>;
+
+  return (
+    <PhotoCollection
+      photos={gallery.photos.map((photo) => ({ ...photo, album }))}
+      sharedPhoto={sharedPhoto}
+      sharedView={sharedView}
+    />
+  );
+}
+
+export function PhotoCollection({ photos, sharedPhoto, sharedView }: {
+  photos: AlbumPhoto[];
+  sharedPhoto?: string;
+  sharedView?: string;
+}) {
+  const [visible, setVisible] = useState(pageSize);
+  const [selected, setSelected] = useState<number | null>(() => {
+    if (!sharedPhoto) return null;
+    const index = photos.findIndex((photo) => (photo.assetId || photo.src) === sharedPhoto);
+    return index === -1 ? null : index;
+  });
+  const [isShared, setIsShared] = useState(Boolean(sharedPhoto));
+
+  function select(index: number | null) {
+    if (isShared) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("photo");
+      url.searchParams.delete("view");
+      window.history.replaceState(null, "", url);
+      setIsShared(false);
+    }
+    setSelected(index);
+  }
 
   return (
     <>
+      {isShared && selected === null && (
+        <p role="status" className={styles.status}>This shared photo is no longer in the album.</p>
+      )}
       <ul className={styles.grid} aria-label="Photos">
         {photos.slice(0, visible).map((photo, index) => {
           const widths = [320, 640, 960].filter((width) => width < photo.width);
           widths.push(Math.min(photo.width, 1280));
           return (
-            <li key={photo.src}>
-              <button type="button" onClick={() => setSelected(index)} aria-label={`View ${photo.alt}`}>
+            <li key={photo.original}>
+              <button type="button" onClick={() => select(index)} aria-label={`View ${photo.alt}`}>
                 {/* Cloudinary serves these responsive variants directly. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -92,11 +129,11 @@ export default function PhotoGrid({ album }: { album: string }) {
       )}
       {selected !== null && (
         <PhotoViewer
-          album={album}
+          sharedView={isShared ? sharedView : undefined}
           photos={photos}
           index={selected}
-          onNavigate={setSelected}
-          onClose={() => setSelected(null)}
+          onNavigate={select}
+          onClose={() => select(null)}
         />
       )}
     </>
